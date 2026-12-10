@@ -8,22 +8,29 @@
   <script src="js/main.js" defer></script>
 </head>
 <body>
+  <a class="skip-link" href="#main-content">본문으로 건너뛰기</a>
   <header class="header">
     <nav class="nav">
       <a href="#hero" class="nav__logo">구은영</a>
-      <ul class="nav__menu">
+      <button class="nav__toggle" type="button" aria-expanded="false" aria-controls="primary-navigation" aria-label="메뉴 열기">
+        <span></span>
+        <span></span>
+        <span></span>
+      </button>
+      <ul class="nav__menu" id="primary-navigation">
         <li><a href="#about">About</a></li>
         <li><a href="#skills">Skills</a></li>
         <li><a href="#projects">Projects</a></li>
         <li><a href="#contact">Contact</a></li>
+        <li><button class="theme-toggle" type="button" aria-label="다크 모드 켜기" aria-pressed="false">다크 모드</button></li>
       </ul>
     </nav>
   </header>
 
-  <main>
+  <main id="main-content" tabindex="-1">
     <section id="hero" class="hero">
       <p class="hero__greeting">Hello!</p>
-      <h1 class="hero__title">안녕하세요! 저는 구은영입니다.</h1>
+      <h1 class="hero__title" aria-label="안녕하세요! 저는 구은영입니다.">안녕하세요! 저는 구은영입니다.</h1>
       <p class="hero__desc">사용자 경험을 고민하는 프론트엔드 개발자를 꿈꾸고 있어요.</p>
       <div class="hero__buttons">
         <a href="#projects" class="btn btn--primary">프로젝트 보기</a>
@@ -55,14 +62,17 @@
 
     <section id="projects" class="projects">
       <h2 class="section__title">Projects</h2>
-      <!-- 나중에 GitHub API로 받아온 카드가 이 안에 채워집니다 -->
-      <div class="projects__list">
-        <article class="project-card">
-          <h3 class="project-card__title">예시 프로젝트</h3>
-          <p class="project-card__desc">GitHub API 연동 전 임시 카드입니다.</p>
-          <p class="project-card__meta">⭐ 0</p>
-        </article>
+      <div class="projects__controls" hidden>
+        <div class="project-search">
+          <label for="project-search">프로젝트 검색</label>
+          <input class="project-search__input" id="project-search" type="search" placeholder="이름 또는 설명을 입력해 주세요." aria-controls="projects-list">
+        </div>
+        <div class="project-filters" role="group" aria-label="언어별 프로젝트 필터" hidden></div>
       </div>
+      <div class="projects__list" id="projects-list" aria-live="polite" aria-busy="true">
+        <p class="projects__status">프로젝트를 불러오는 중...</p>
+      </div>
+      <button class="projects__retry btn btn--outline" type="button" hidden>다시 시도</button>
     </section>
 
     <section id="contact" class="contact">
@@ -70,21 +80,22 @@
       <form class="contact__form" novalidate>
         <div class="form__group">
           <label for="name">이름</label>
-          <input type="text" id="name" name="name" placeholder="구은영">
-          <p class="form__error"></p>
+          <input type="text" id="name" name="name" placeholder="구은영" required aria-describedby="name-error" aria-invalid="false">
+          <p class="form__error" id="name-error" aria-live="polite"></p>
         </div>
         <div class="form__group">
           <label for="email">이메일</label>
-          <input type="email" id="email" name="email" placeholder="example@email.com">
-          <p class="form__error"></p>
+          <input type="email" id="email" name="email" placeholder="example@email.com" required aria-describedby="email-error" aria-invalid="false">
+          <p class="form__error" id="email-error" aria-live="polite"></p>
         </div>
         <div class="form__group">
           <label for="message">메시지</label>
-          <textarea id="message" name="message" rows="5" placeholder="하고 싶은 말을 적어주세요."></textarea>
-          <p class="form__error"></p>
+          <textarea id="message" name="message" rows="5" maxlength="500" placeholder="하고 싶은 말을 적어주세요." required aria-describedby="message-error message-count" aria-invalid="false"></textarea>
+          <p class="form__error" id="message-error" aria-live="polite"></p>
+          <p class="form__hint" id="message-count">0 / 500자</p>
         </div>
         <button type="submit" class="btn btn--primary">보내기</button>
-        <p class="form__success"></p>
+        <p class="form__success" role="status" aria-live="polite"></p>
       </form>
     </section>
   </main>
@@ -92,9 +103,11 @@
   <footer class="footer">
     <p>&copy; 2026 구은영</p>
     <ul class="footer__links">
-      <li><a href="https://github.com/your-github-id" target="_blank" rel="noopener">GitHub</a></li>
+     <li><a href="https://github.com/Rosalia0416" target="_blank" rel="noopener">GitHub</a></li>
       <li><a href="https://www.linkedin.com/" target="_blank" rel="noopener">LinkedIn</a></li>
     </ul>
   </footer>
+
+  <button class="scroll-top" type="button" aria-label="페이지 맨 위로 이동">↑</button>
 </body>
 </html>
