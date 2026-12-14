@@ -101,6 +101,11 @@ textarea:focus-visible {
   box-shadow: 0 6px 24px rgb(36 36 36 / 8%);
 }
 
+/* 레이아웃 기준
+   - Flexbox: 요소를 한 방향(가로 또는 세로)으로 늘어놓고 정렬할 때 (1차원)
+     예) 네비게이션, 버튼 묶음, 기술 태그, 필터 버튼, 푸터
+   - Grid: 행과 열을 함께 맞추거나 간격만 일정하게 쌓을 때 (2차원)
+     예) 프로젝트 카드 목록, 폼 항목 */
 .nav {
   position: relative;
   display: flex;
@@ -380,6 +385,8 @@ main {
   font-weight: 600;
 }
 
+/* Grid: 카드가 행과 열로 배치되고, 줄이 바뀌어도 열 너비가 맞아야 해서 Grid를 썼다.
+   auto-fit + minmax로 미디어쿼리 없이 화면 너비에 맞춰 열 개수가 바뀐다. */
 .projects__list {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
@@ -497,6 +504,8 @@ main {
   color: var(--color-muted);
 }
 
+/* Grid: 폼 항목을 세로로 쌓으면서 gap 하나로 간격을 일정하게 맞추려고 Grid를 썼다.
+   항목마다 margin을 따로 줄 필요가 없다. */
 .contact__form {
   display: grid;
   max-width: 640px;
@@ -604,6 +613,12 @@ main {
   transform: translateY(0);
 }
 
+/* 모바일 퍼스트
+   - 위쪽 기본 스타일은 가장 작은 화면(한 줄 세로 배치, 햄버거 메뉴) 기준이다.
+   - 화면이 넓어질 때만 min-width 미디어쿼리로 필요한 규칙을 덧씌운다.
+   - 작은 화면은 덧씌울 규칙이 없어 가장 단순한 CSS만 적용되고,
+     큰 화면에서 바뀌는 부분(가로 메뉴, 가로 배치)만 아래에 모여 있어 찾기 쉽다.
+   - 기준점: 768px(태블릿, 가로 메뉴로 전환), 1024px(데스크톱, 여백 확대) */
 @media (min-width: 768px) {
   .nav {
     width: min(100% - 40px, var(--content-width));

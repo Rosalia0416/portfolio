@@ -18,6 +18,10 @@ const updateTheme = (theme) => {
 
 updateTheme(initialTheme);
 
+// onclick 속성 대신 addEventListener를 쓰는 이유:
+// - HTML(구조)과 JS(동작)를 분리해 유지보수가 쉽다.
+// - 같은 요소에 핸들러를 여러 개 붙여도 서로 덮어쓰지 않는다.
+// - passive 같은 옵션을 줄 수 있고, 부모에 한 번만 등록하는 이벤트 위임이 가능하다.
 themeToggle.addEventListener("click", () => {
   const nextTheme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
   updateTheme(nextTheme);
@@ -209,8 +213,30 @@ const projectSearch = document.querySelector(".project-search__input");
 const projectFilters = document.querySelector(".project-filters");
 const retryProjectsButton = document.querySelector(".projects__retry");
 const githubReposUrl = "https://api.github.com/users/Rosalia0416/repos?sort=updated&per_page=100";
-let allRepositories = [];
-let selectedLanguage = "all";
+
+// 프로젝트 목록의 상태를 한 객체에 모은다.
+// - 화면이 어떤 값에 따라 그려지는지 이 객체만 보면 알 수 있다.
+// - 값은 setState로만 바꾸므로 변경 지점이 한 곳이고, 추적과 디버깅이 쉽다.
+const state = {
+  status: "idle", // "idle" | "loading" | "ready" | "error"
+  repositories: [],
+  selectedLanguage: "all",
+  searchTerm: "",
+};
+
+// 리렌더 제어:
+// - 실제로 값이 바뀐 키만 골라내고, 바뀐 것이 없으면 render를 호출하지 않는다.
+//   예) 검색어 끝에 공백만 추가하면 trim 결과가 같아서 다시 그리지 않는다.
+// - 여러 값을 한 번에 넘기면 render는 한 번만 실행된다.
+const setState = (changes) => {
+  const changedKeys = Object.keys(changes).filter((key) => state[key] !== changes[key]);
+  if (changedKeys.length === 0) {
+    return;
+  }
+
+  Object.assign(state, changes);
+  render(changedKeys);
+};
 
 const showProjectStatus = (message) => {
   const status = document.createElement("p");
@@ -224,13 +250,13 @@ const createProjectFilter = (language, label) => {
   button.className = "project-filter";
   button.type = "button";
   button.dataset.language = language;
-  button.setAttribute("aria-pressed", String(language === selectedLanguage));
+  button.setAttribute("aria-pressed", String(language === state.selectedLanguage));
   button.textContent = label;
   return button;
 };
 
 const renderProjectFilters = () => {
-  const languages = [...new Set(allRepositories.map((repository) => repository.language).filter(Boolean))].sort();
+  const languages = [...new Set(state.repositories.map((repository) => repository.language).filter(Boolean))].sort();
   const buttons = [
     createProjectFilter("all", "전체"),
     ...languages.map((language) => createProjectFilter(language, language)),
@@ -240,9 +266,15 @@ const renderProjectFilters = () => {
   projectFilters.hidden = languages.length === 0;
 };
 
+const updateSelectedFilter = () => {
+  projectFilters.querySelectorAll(".project-filter").forEach((button) => {
+    button.setAttribute("aria-pressed", String(button.dataset.language === state.selectedLanguage));
+  });
+};
+
 const renderFilteredProjects = () => {
-  const searchTerm = projectSearch.value.trim().toLowerCase();
-  const visibleRepositories = allRepositories.filter((repository) => {
+  const { repositories, selectedLanguage, searchTerm } = state;
+  const visibleRepositories = repositories.filter((repository) => {
     const matchesLanguage = selectedLanguage === "all" || repository.language === selectedLanguage;
     const searchableText = `${repository.name} ${repository.description || ""}`.toLowerCase();
     return matchesLanguage && searchableText.includes(searchTerm);
@@ -260,7 +292,34 @@ const renderFilteredProjects = () => {
   projectsList.innerHTML = visibleRepositories.map(createProjectCard).join("");
 };
 
-projectSearch.addEventListener("input", renderFilteredProjects);
+// state를 화면에 반영하는 유일한 함수. 바뀐 키에 따라 필요한 부분만 다시 그린다.
+const render = (changedKeys) => {
+  const { status, repositories } = state;
+
+  projectsList.setAttribute("aria-busy", String(status === "loading"));
+  projectControls.hidden = !(status === "ready" && repositories.length > 0);
+  retryProjectsButton.hidden = status !== "error";
+
+  // 필터 버튼 목록은 저장소 데이터가 바뀔 때만 새로 만든다.
+  // 언어 선택만 바뀌었으면 버튼은 그대로 두고 눌림 상태만 갱신한다.
+  if (changedKeys.includes("repositories")) {
+    renderProjectFilters();
+  } else if (changedKeys.includes("selectedLanguage")) {
+    updateSelectedFilter();
+  }
+
+  if (status === "loading") {
+    showProjectStatus("프로젝트를 불러오는 중...");
+  } else if (status === "error") {
+    showProjectStatus("프로젝트를 불러올 수 없습니다. 잠시 후 다시 시도해 주세요.");
+  } else if (status === "ready") {
+    renderFilteredProjects();
+  }
+};
+
+projectSearch.addEventListener("input", () => {
+  setState({ searchTerm: projectSearch.value.trim().toLowerCase() });
+});
 
 const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (character) => ({
   "&": "&amp;",
@@ -291,24 +350,20 @@ const createProjectCard = ({
   `;
 };
 
+// 이벤트 위임: 필터 버튼은 불러온 데이터에 따라 다시 만들어지므로
+// 버튼마다 리스너를 붙이지 않고 부모(projectFilters)에 한 번만 등록한다.
+// 버튼을 새로 그려도 리스너를 다시 달 필요가 없고, 중복 등록도 생기지 않는다.
 projectFilters.addEventListener("click", (event) => {
   const filterButton = event.target.closest(".project-filter");
   if (!filterButton) {
     return;
   }
 
-  selectedLanguage = filterButton.dataset.language;
-  projectFilters.querySelectorAll(".project-filter").forEach((button) => {
-    button.setAttribute("aria-pressed", String(button === filterButton));
-  });
-  renderFilteredProjects();
+  setState({ selectedLanguage: filterButton.dataset.language });
 });
 
 const loadProjects = async () => {
-  projectsList.setAttribute("aria-busy", "true");
-  showProjectStatus("프로젝트를 불러오는 중...");
-  projectControls.hidden = true;
-  retryProjectsButton.hidden = true;
+  setState({ status: "loading" });
 
   try {
     const response = await fetch(githubReposUrl, {
@@ -324,25 +379,17 @@ const loadProjects = async () => {
       throw new Error("GitHub API 응답 형식이 올바르지 않습니다.");
     }
 
-    if (repositories.length === 0) {
-      allRepositories = [];
-      projectFilters.replaceChildren();
-      showProjectStatus("표시할 프로젝트가 없습니다.");
-      projectsList.setAttribute("aria-busy", "false");
-      return;
-    }
-
-    allRepositories = repositories;
-    selectedLanguage = "all";
-    renderProjectFilters();
-    projectControls.hidden = false;
-    renderFilteredProjects();
-    projectsList.setAttribute("aria-busy", "false");
+    // 여러 상태를 한 번에 바꾸므로 render는 한 번만 실행된다.
+    // 검색어는 브라우저가 입력값을 복원했을 수도 있어 입력창 값에서 다시 읽는다.
+    setState({
+      status: "ready",
+      repositories,
+      selectedLanguage: "all",
+      searchTerm: projectSearch.value.trim().toLowerCase(),
+    });
   } catch (error) {
     console.error("GitHub 프로젝트를 불러오지 못했습니다.", error);
-    showProjectStatus("프로젝트를 불러올 수 없습니다. 잠시 후 다시 시도해 주세요.");
-    projectsList.setAttribute("aria-busy", "false");
-    retryProjectsButton.hidden = false;
+    setState({ status: "error" });
   }
 };
 
